@@ -118,6 +118,19 @@
     return v;
   }
 
+  /**
+   * dev.119 (PD 1 Dec 2026, device-ID check of 22 Nov – 1 Dec): on iPhones the ID above survived minutes, not days (5 of 77 residents
+   * kept one ID; Android 7 of 8). Likely cause: Safari wipes the storage of a site the person never interacts with — this page
+   * used to forward at once. So on an iPhone / iPad an attendance sign-in link waits for one tap ("Continue to sign-in"): the ID is
+   * read / made only after that tap, on this site, as the person's own action. Everything else still forwards at once. A trial:
+   * re-measure the IDs after a week (RUNBOOK dev.119).
+   */
+  function tapFirst(win) {
+    var ua = '', mac = false;
+    try { ua = String(win.navigator.userAgent || ''); mac = /Macintosh/.test(ua) && (win.navigator.maxTouchPoints || 0) > 1; } catch (e) { return false; }
+    return /iPhone|iPad|iPod/.test(ua) || mac;   // iPadOS reports itself as a Mac with a touch screen
+  }
+
   function show(title, msg) {
     document.getElementById('title').textContent = title;
     document.getElementById('msg').textContent = msg;
@@ -132,8 +145,17 @@
     show('This link does not work', 'Please open the most recent email from the residency program and use the link in it, or reply to that email for help.');
     return;
   }
-  if (url.indexOf(SIGNIN_TARGET + '?code=') === 0) { var dv = deviceId(typeof window !== 'undefined' ? window : self); if (dv) url += '&dv=' + dv; }   // dev.89
-  var btn = document.getElementById('open');
+  var btn = document.getElementById('open'), win = typeof window !== 'undefined' ? window : self;
+  if (url.indexOf(SIGNIN_TARGET + '?code=') === 0) {
+    if (tapFirst(win)) {   // dev.119: one tap on iPhones, then the device ID
+      btn.textContent = 'Continue to sign-in'; btn.hidden = false;
+      show('Attendance sign-in', 'Tap the button to continue to the sign-in page.');
+      btn.addEventListener('click', function () { var dv = deviceId(win); location.replace(dv ? url + '&dv=' + dv : url); });
+      btn.focus();
+      return;
+    }
+    var dv = deviceId(win); if (dv) url += '&dv=' + dv;   // dev.89
+  }
   btn.addEventListener('click', function () { location.replace(url); });
   setTimeout(function () { btn.hidden = false; show('Opening the residency program page…', 'If nothing happens, press the button below.'); }, 2500);
   location.replace(url);
